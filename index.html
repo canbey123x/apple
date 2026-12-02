@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="elmaOS — tarayıcıda çalışan, iOS esintili bir telefon simülatörü.">
+<title>elmaOS Telefon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/apps.css">
+</head>
+<body>
+<div id="stage">
+  <div class="device" id="device">
+    <div class="hw hw-action" data-hw="action" title="Eylem tuşu (Sessiz mod)"></div>
+    <div class="hw hw-volup" data-hw="volup" title="Sesi aç"></div>
+    <div class="hw hw-voldown" data-hw="voldown" title="Sesi kıs"></div>
+    <div class="hw hw-power" data-hw="power" title="Yan tuş (Kilitle / Uyandır)"></div>
+    <div class="screen" id="screen"></div>
+  </div>
+  <div class="stage-hint">
+    <b>elmaOS</b> — iOS esintili web telefonu<br>
+    • Kilidi açmak: yukarı sürükleyin veya <kbd>Enter</kbd><br>
+    • Ana ekran: alttaki çubuğu yukarı sürükleyin veya <kbd>Esc</kbd><br>
+    • Uygulama değiştirici: çubuğu sürükleyip bekleyin / çift tıklayın<br>
+    • Denetim Merkezi: sağ üst köşe · Bildirimler: sol üst köşe<br>
+    • Yan tuşlar tıklanabilir (kilit, ses, sessiz mod)
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
