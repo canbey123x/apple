@@ -1,0 +1,4 @@
+# config.php ve veri klasörü web'den okunamasın
+<Files "config.php">
+  Require all denied
+</Files>

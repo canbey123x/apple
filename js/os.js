@@ -23,7 +23,7 @@ const DEFAULTS = {
   searchEngine: 'google', userName: 'Elma Kullanıcısı', deviceName: 'Elma Telefon', rotationLock: false, flashlight: false,
 };
 const DEFAULT_LAYOUT = {
-  pages: [['@cal', '@weather', 'calendar', 'photos', 'camera', 'clock', 'weather', 'maps', 'notes', 'settings'], ['reminders', 'calculator', 'contacts', 'memos']],
+  pages: [['@cal', '@weather', 'calendar', 'photos', 'camera', 'clock', 'weather', 'maps', 'notes', 'settings'], ['reminders', 'calculator', 'contacts', 'memos', 'cloud']],
   dock: ['phone', 'safari', 'messages', 'music'],
 };
 

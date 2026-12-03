@@ -140,6 +140,7 @@ export const appIcons = {
     svg: `<svg viewBox="0 0 60 60" width="78%" height="78%">${[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((c) => `<circle cx="${12 + c * 12}" cy="${12 + r * 12}" r="5" fill="${c === 3 ? '#ff9f0a' : r === 0 ? '#a5a5aa' : '#5c5c61'}"/>`)).join('')}</svg>`,
   },
   contacts: { bg: 'linear-gradient(180deg,#d9d9de,#9fa0a6)', svg: `<svg viewBox="0 0 60 60" width="100%" height="100%"><rect x="50" y="10" width="5" height="9" rx="1.5" fill="#ff9500"/><rect x="50" y="22" width="5" height="9" rx="1.5" fill="#34c759"/><rect x="50" y="34" width="5" height="9" rx="1.5" fill="#0a84ff"/><circle cx="27" cy="24" r="9" fill="#fff"/><path d="M11 48a16 16 0 0132 0z" fill="#fff"/></svg>` },
+  cloud: { bg: 'linear-gradient(180deg,#fff,#e6eefc)', svg: `<svg viewBox="0 0 60 60" width="84%" height="84%"><defs><linearGradient id="clgi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#007aff"/></linearGradient></defs><path d="M17 46h28a10 10 0 001.5-19.9A14 14 0 0019.4 23 11.5 11.5 0 0017 46z" fill="url(#clgi)"/></svg>` },
   memos: { bg: '#000', svg: `<svg viewBox="0 0 60 60" width="84%" height="84%">${[4, 9, 16, 24, 14, 30, 20, 10, 26, 18, 8, 12, 5].map((v, i) => `<rect x="${6 + i * 3.8}" y="${30 - v / 2}" width="2.2" height="${v}" rx="1.1" fill="#ff375f"/>`).join('')}</svg>` },
 };
 

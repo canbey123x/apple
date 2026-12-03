@@ -41,6 +41,7 @@ export default {
         { id: 'privacy', icon: 'hand', bg: '#007aff', title: 'Gizlilik ve Güvenlik' },
       ],
       [
+        { id: 'cloudS', icon: 'download', bg: '#30b0c7', title: 'ElmaCloud', value: () => (os.cloud?.auth() ? 'Açık' : 'Kapalı') },
         { id: 'safari', icon: 'globe', bg: '#007aff', title: 'Safari' },
         { id: 'messagesS', icon: 'bubble', bg: '#34c759', title: 'Mesajlar' },
         { id: 'photosS', icon: 'photo', bg: '#ff9500', title: 'Fotoğraflar' },
@@ -56,13 +57,14 @@ export default {
           return m.length ? group('', m.map(toRow)) : h('div.empty-state', null, 'Sonuç yok');
         }
         return h('div', null,
-          group('', [h('div.row.tap.st-profile', { onclick: () => open('profile') }, h('div.avatar', { style: { width: '60px', height: '60px', fontSize: '24px', marginLeft: '-2px' } }, initials(S.userName)), h('div.r-main', null, h('div.r-t', null, h('span', { style: { fontSize: '20px' } }, S.userName), h('small', null, 'Elma Kimliği, iCloud+, Medya')), h('span.chev', { html: ic('chevronRight', 16, 2.6) })))]),
+          group('', [h('div.row.tap.st-profile', { onclick: () => os.openApp('cloud') }, h('div.avatar', { style: { width: '60px', height: '60px', fontSize: '24px', marginLeft: '-2px' } }, initials(S.userName)), h('div.r-main', null, h('div.r-t', null, h('span', { style: { fontSize: '20px' } }, S.userName), h('small', null, os.cloud?.auth() ? 'ElmaCloud · @' + os.cloud.auth().user : 'ElmaCloud\'a giriş yap')), h('span.chev', { html: ic('chevronRight', 16, 2.6) })))]),
           ...entries().map((g) => group('', g.map(toRow))));
       },
     });
 
     function open(id) { (P[id] || (() => toast('Yakında')))(); }
 
+    P.cloudS = () => os.openApp('cloud');
     P.profile = () => nav.push({
       title: 'Elma Kimliği', large: false,
       render: () => h('div', null,
