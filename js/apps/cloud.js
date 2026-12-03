@@ -108,6 +108,72 @@ export async function restore(onStep = () => {}) {
   } finally { busy = false; }
 }
 
+// ---------- Canlı servisler: iMesaj, FaceTime, Bul ----------
+// Sunucudaki olay kuyruğu kısa aralıklarla yoklanır; gelen olaylar "cloud:<tür>" olarak yayınlanır.
+export const isSignedIn = () => !!auth();
+export const me = () => auth();
+export function deviceId() {
+  let id = store.get('cloud:devid', null);
+  if (!id) { id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); store.set('cloud:devid', id); }
+  return id;
+}
+export const sendEvent = (kind, to, data) => call('send', { data: { kind, to, data } });
+export const lookupUser = (user) => call('lookup', { data: { user } });
+let OS = null, fast = 0, pollT = null, polling = false;
+export function liveFast(on) { fast = Math.max(0, fast + (on ? 1 : -1)); if (on) schedulePoll(60); }
+function schedulePoll(ms) { clearTimeout(pollT); pollT = setTimeout(pollNow, ms); }
+export async function pollNow() {
+  if (polling) return;
+  const a = auth();
+  if (a && OS && OS.online()) {
+    polling = true;
+    try {
+      let s = store.get('cloud:since', null);
+      if (!s || s.user !== a.user) s = { user: a.user, id: 0 };
+      const j = await call('poll', { data: { since: s.id } });
+      store.set('cloud:since', { user: a.user, id: j.events.length ? j.events[j.events.length - 1].id : j.last });
+      for (const e of j.events) { e.age = j.now - e.ts; OS.emit('cloud:' + e.kind, e); }
+      if (j.events.length >= 500) { polling = false; return schedulePoll(50); }
+    } catch {}
+    polling = false;
+  }
+  schedulePoll(!auth() ? 8000 : fast > 0 ? 1500 : document.hidden ? 25000 : 5000);
+}
+function getPos(ask) {
+  if (!navigator.geolocation) return Promise.resolve(null);
+  const go = () => new Promise((res) => navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }), () => res(null), { timeout: 10000, maximumAge: 120000 }));
+  if (ask) return go();
+  return (navigator.permissions?.query({ name: 'geolocation' }) || Promise.reject()).then((st) => (st.state === 'granted' ? go() : null), () => null);
+}
+export async function reportDevice(askLocation = false) {
+  if (!auth() || !OS?.online()) return;
+  const d = { name: OS.settings.deviceName, model: 'elmaPhone', battery: OS.battery.level, charging: OS.battery.charging, lost: store.get('cloud:lost', null) };
+  if (store.get('cloud:findmy', true) !== false) Object.assign(d, (await getPos(askLocation)) || {});
+  await call('dev_report', { data: { device: deviceId(), data: d } }).catch(() => {});
+}
+function findSound(os) {
+  let n = 0;
+  const beep = () => { os.sfx([1760, 2093, 1760, 2637], 0.09, { gain: 0.25 }); if (++n < 20) t = setTimeout(beep, 900); };
+  let t; beep();
+  os.notify({ app: 'findmy', title: 'Bul', body: 'Bu cihazda ses çalınıyor.', silent: true });
+  alert({ title: 'Bul', message: `“${os.settings.deviceName}” üzerinde ses çalınıyor.`, buttons: [{ text: 'Tamam', bold: true }] }).then(() => { n = 99; clearTimeout(t); });
+}
+function startLive(os) {
+  OS = os;
+  os.on('cloud:cmd', (e) => {
+    const d = e.data || {};
+    if (d.device !== deviceId()) return;
+    if (d.cmd === 'sound' && e.age < 120) findSound(os);
+    if (d.cmd === 'lost') { store.set('cloud:lost', { msg: d.msg || 'Bu cihaz kayboldu.', phone: d.phone || '' }); os.emit('lostmode'); if (e.age < 600 && !os.locked) os.lock(); reportDevice(); }
+    if (d.cmd === 'found') { store.del('cloud:lost'); os.emit('lostmode'); reportDevice(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(100); });
+  os.on('network', () => schedulePoll(200));
+  schedulePoll(1500);
+  setTimeout(() => reportDevice(), 4000);
+  setInterval(() => reportDevice(), 5 * 60e3);
+}
+
 // ---------- Uygulama ----------
 const fmtB = (b) => { const G = 1024 ** 3, M = 1024 ** 2; return b >= G ? +(b / G).toFixed(1) + ' GB' : b >= M ? +(b / M).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
 
@@ -115,7 +181,8 @@ export default {
   id: 'cloud', name: 'ElmaCloud',
   quickActions: [{ label: 'Şimdi Yedekle', icon: 'reload', args: { backup: true } }],
   service(os) {
-    os.cloud = { backup: (s) => backup(s, os), restore, auth, call };
+    os.cloud = { backup: (s) => backup(s, os), restore, auth, call, sendEvent, pollNow };
+    startLive(os);
     const auto = async () => {
       if (!auth() || store.get('cloud:auto', true) === false || !os.online() || busy) return;
       const last = store.get('cloud:last', null);
@@ -158,6 +225,11 @@ export default {
           row({ icon: 'download', iconBg: '#34c759', title: 'Şimdi Yedekle', cls: 'tint', onClick: doBackup }),
           row({ icon: 'reload', iconBg: '#ff9500', title: 'Yedekten Geri Yükle', cls: 'tint', onClick: doRestore }),
         ], last ? `Bu cihazdan son işlem: ${when(last.ts)}${last.up != null ? ` · ${last.up} dosya yüklendi` : ''}` : err),
+        group('ElmaCloud Servisleri', [
+          row({ icon: 'bubble', iconBg: '#34c759', title: 'iMesaj', sub: 'Mesajlar\'da @' + a.user + ' ile mesajlaş', chevron: true, onClick: () => os.openApp('messages', { compose: true }) }),
+          row({ icon: 'video', iconBg: '#34c759', title: 'FaceTime', sub: 'Görüntülü ve sesli arama', chevron: true, onClick: () => os.openApp('facetime') }),
+          row({ icon: 'radar', iconBg: '#30b14a', title: 'Bul', sub: 'Cihazlarının konumu, ses çalma, Kayıp Modu', chevron: true, onClick: () => os.openApp('findmy') }),
+        ], 'Arkadaşların seni ElmaCloud kullanıcı adınla (@' + a.user + ') bulabilir.'),
         group('Yedeklenenler', [
           row({ icon: 'photo', iconBg: '#ff9500', title: 'Fotoğraflar ve Videolar', check: true }), row({ icon: 'mic', iconBg: '#ff375f', title: 'Ses Kayıtları', check: true }),
           row({ icon: 'compose', iconBg: '#ffcc00', title: 'Notlar ve Anımsatıcılar', check: true }), row({ icon: 'bubble', iconBg: '#34c759', title: 'Mesajlar ve Kişiler', check: true }),
@@ -196,6 +268,7 @@ export default {
         try {
           const r = await call(mode, { data: { user: u.value.trim(), pass: p.value, name: n.value.trim() } });
           store.set('cloud:auth', { user: r.user, token: r.token, name: r.name || n.value.trim() || r.user });
+          os.emit('cloud:login'); schedulePoll(300); reportDevice(true);
           if (r.name || n.value.trim()) os.set('userName', r.name || n.value.trim());
           close();
           info = null; err = '';
@@ -223,8 +296,8 @@ export default {
     async function logout() {
       if (!(await confirm('Çıkış yapılsın mı?', 'Bu cihazdaki verilerin silinmez.', 'Çıkış Yap'))) return;
       try { await call('logout'); } catch {}
-      store.del('cloud:auth'); store.del('cloud:last'); info = null;
-      page.refresh();
+      store.del('cloud:auth'); store.del('cloud:last'); store.del('cloud:since'); info = null;
+      os.emit('cloud:login'); page.refresh();
     }
     async function deleteAcc() {
       const pass = await prompt('Hesabı Sil', 'Onaylamak için ElmaCloud parolanı gir.', '', 'parola', 'password');

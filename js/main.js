@@ -16,8 +16,10 @@ import calculator from './apps/calculator.js';
 import contacts from './apps/contacts.js';
 import memos from './apps/memos.js';
 import cloud from './apps/cloud.js';
+import facetime from './apps/facetime.js';
+import findmy from './apps/findmy.js';
 
-for (const app of [phone, safari, messages, music, calendar, photos, camera, clock, weather, maps, notes, settings, reminders, calculator, contacts, memos, cloud]) os.register(app);
+for (const app of [phone, safari, messages, music, calendar, photos, camera, clock, weather, maps, notes, settings, reminders, calculator, contacts, memos, cloud, facetime, findmy]) os.register(app);
 
 // Safari içindeki geri/ileri gezinmeleri ana sayfayı terk etmesin diye bir koruma girdisi
 history.replaceState({ elma: 0 }, '');

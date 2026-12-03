@@ -1,4 +1,4 @@
-import { h, uid } from '../util.js';
+import { h, uid, store } from '../util.js';
 import { ic } from '../icons.js';
 import { Nav, group, row, confirm, toast } from '../ui.js';
 import { getContacts, saveContacts, fullName, initials, avatarColor, sortContacts } from '../contacts-data.js';
@@ -34,9 +34,11 @@ export function contactsPages(nav, os, { title = 'Kişiler' } = {}) {
             h('div.ct-acts', null,
               act('bubble', 'mesaj', () => os.openApp('messages', { to: c.id })),
               act('phone', 'ara', () => os.openApp('phone', { call: c.phone, name: fullName(c) })),
+              act('video', 'FaceTime', () => (c.elma ? os.openApp('facetime', { call: c.elma, name: fullName(c), video: true }) : toast('Bu kişinin ElmaCloud kimliği yok'))),
               act('globe', 'e-posta', () => (c.email ? (location.href = 'mailto:' + c.email) : toast('E-posta adresi yok'))),
               act(c.fav ? 'starFill' : 'star', c.fav ? 'favori' : 'favori ekle', () => { c.fav = !c.fav; saveContacts(getContacts().map((x) => (x.id === c.id ? c : x))); page.refresh(); }))),
           group('', [row({ title: 'cep', sub: null, html: `<small style="color:var(--label);font-size:13px">cep</small><span style="color:var(--tint)">${c.phone || '—'}</span>`, onClick: () => c.phone && os.openApp('phone', { call: c.phone, name: fullName(c) }) })]),
+          c.elma && group('', [row({ html: `<small style="color:var(--label);font-size:13px">ElmaCloud · iMesaj ve FaceTime</small><span style="color:var(--tint)">@${c.elma}</span>`, onClick: () => os.openApp('messages', { to: c.id }) })]),
           c.email && group('', [row({ html: `<small style="color:var(--label);font-size:13px">e-posta</small><span style="color:var(--tint)">${c.email}</span>` })]),
           c.note && group('', [row({ html: `<small style="color:var(--label);font-size:13px">notlar</small>${c.note}` })]),
           group('', [row({ title: 'Mesaj Gönder', cls: 'tint', onClick: () => os.openApp('messages', { to: c.id }) }), row({ title: 'Kişiyi Paylaş', cls: 'tint', onClick: () => { navigator.clipboard?.writeText(`${fullName(c)} ${c.phone}`); toast('Panoya kopyalandı'); } })]));
@@ -52,6 +54,12 @@ export function contactsPages(nav, os, { title = 'Kişiler' } = {}) {
       left: h('button.tbtn', { onclick: () => nav.pop() }, 'Vazgeç'),
       right: [h('button.tbtn.b', { onclick: () => {
         if (!c.first.trim() && !c.last.trim() && !c.phone.trim()) return toast('Ad veya numara girin');
+        c.elma = (c.elma || '').trim().replace(/^@/, '');
+        if (c.elma) {
+          // Bu kullanıcıyla daha önce bilinmeyen kişi olarak yapılan iMesaj konuşmasını kişiye taşı
+          const convs = store.get('messages', {}), k = '@' + c.elma.toLocaleLowerCase('tr');
+          if (convs[k]) { const cur = convs[c.id] || { msgs: [], unread: 0 }; cur.msgs = [...cur.msgs, ...convs[k].msgs].sort((a, b) => a.ts - b.ts); cur.unread = (cur.unread || 0) + (convs[k].unread || 0); convs[c.id] = cur; delete convs[k]; store.set('messages', convs); }
+        }
         const all = getContacts();
         const i = all.findIndex((x) => x.id === c.id);
         if (i >= 0) all[i] = c; else all.push(c);
@@ -64,6 +72,7 @@ export function contactsPages(nav, os, { title = 'Kişiler' } = {}) {
         group('', [field('first', 'Ad'), field('last', 'Soyad')]),
         group('', [field('phone', 'telefon', 'tel')]),
         group('', [field('email', 'e-posta', 'email')]),
+        group('', [field('elma', 'ElmaCloud kullanıcı adı')], 'iMesaj ve FaceTime için kişinin ElmaCloud kullanıcı adı.'),
         group('', [field('note', 'Notlar')]),
         id && group('', [row({ title: 'Kişiyi Sil', cls: 'danger', onClick: async () => {
           if (!(await confirm('Kişi silinsin mi?', fullName(c), 'Kişiyi Sil', true))) return;

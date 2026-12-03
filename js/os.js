@@ -23,7 +23,7 @@ const DEFAULTS = {
   searchEngine: 'google', userName: 'Elma Kullanıcısı', deviceName: 'Elma Telefon', rotationLock: false, flashlight: false,
 };
 const DEFAULT_LAYOUT = {
-  pages: [['@cal', '@weather', 'calendar', 'photos', 'camera', 'clock', 'weather', 'maps', 'notes', 'settings'], ['reminders', 'calculator', 'contacts', 'memos', 'cloud']],
+  pages: [['@cal', '@weather', 'calendar', 'photos', 'camera', 'clock', 'weather', 'maps', 'notes', 'settings'], ['reminders', 'calculator', 'contacts', 'memos', 'facetime', 'findmy', 'cloud']],
   dock: ['phone', 'safari', 'messages', 'music'],
 };
 
@@ -92,6 +92,7 @@ export function boot() {
   E.switcher = h('div.layer', { id: 'switcher' });
   E.spot = buildSpotlight();
   E.lock = buildLock();
+  setTimeout(renderLost);
   E.pass = buildPasscode();
   E.nc = buildNC();
   E.cc = buildCC();
@@ -214,11 +215,13 @@ function renderStatus() {
   E.status.querySelector('.sb-batt').innerHTML = (settings.batteryPct ? `<span>${pct}</span>` : '') + batterySvg(battery.level, { charging: battery.charging, low: settings.lowPower });
   E.status.classList.toggle('hide-time', (locked && !ncOpen && !ccOpen) || ccOpen);
 }
+on('chrome', () => updateChrome());
 function updateChrome() {
   if (!E.status) return;
   let darkText = false;
   if (current && !locked && !switcherOpen && !ccOpen && !ncOpen && !spotOpen) {
-    const st = os.apps[current]?.statusBar || 'auto';
+    let st = os.apps[current]?.statusBar || 'auto';
+    if (typeof st === 'function') st = st();
     darkText = st === 'dark' || (st === 'auto' && !isDark());
   }
   E.status.classList.toggle('dark', darkText);
@@ -934,6 +937,15 @@ function setupGesture() {
 }
 
 // ---------- Kilit ekranı ----------
+function renderLost() {
+  const el = E.lock?.querySelector('.lk-lost');
+  if (!el) return;
+  const l = store.get('cloud:lost', null);
+  el.innerHTML = '';
+  el.classList.toggle('on', !!l); E.lock.classList.toggle('lost', !!l);
+  if (l) el.append(h('b', null, 'Kayıp Modu'), h('div', null, l.msg), l.phone ? h('a', { href: 'tel:' + l.phone.replace(/\s/g, ''), onclick: (e) => e.stopPropagation() }, l.phone) : null);
+}
+on('lostmode', renderLost);
 let lockDrag;
 function buildLock() {
   const notifs = h('div.lk-notifs');
@@ -944,7 +956,7 @@ function buildLock() {
   const el = h('div.layer', { id: 'lock' },
     h('div.lk-wall', { 'data-wall': '' }),
     h('div.lk-icon', { html: ic('lock', 18, 2.2) }),
-    h('div.lk-date'), h('div.lk-time'), notifs,
+    h('div.lk-date'), h('div.lk-time'), h('div.lk-lost'), notifs,
     h('div.lk-btns', null, flash, cam),
     h('div.lk-hint', null, 'Açmak için yukarı kaydırın'));
   el.flashBtn = flash;

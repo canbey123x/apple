@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 const MAX_ITEM_BYTES = 50 * 1024 * 1024;
 const TOKEN_DAYS = 90;
+const EPHEMERAL = ['typing', 'signal'];
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -84,6 +85,30 @@ class FileStore {
   function delItem(string $u, string $st, string $id): void { @unlink($this->blobDir($u) . "/{$st}_{$id}.json"); }
   function used(string $u): int { $n = 0; foreach ($this->listItems($u) as $m) $n += (int)$m['size']; $kv = $this->dir($u) . '/kv.json'; return $n + (is_file($kv) ? filesize($kv) : 0); }
   function deleteUser(string $u): void { rrmdir($this->dir($u)); }
+  // Olay kuyruğu (iMesaj, okundu bilgisi, yazıyor, FaceTime sinyali, Bul komutları)
+  function addEvent(string $u, string $kind, string $from, array $payload): int {
+    $f = $this->dir($u) . '/events.json';
+    $h = fopen($f, 'c+'); flock($h, LOCK_EX);
+    $d = json_decode(stream_get_contents($h) ?: '', true) ?: ['next' => 1, 'list' => []];
+    $now = time();
+    $d['list'] = array_values(array_filter($d['list'], fn($e) => $e['ts'] > $now - (in_array($e['kind'], EPHEMERAL, true) ? 600 : 30 * 86400)));
+    $d['list'] = array_slice($d['list'], -1500);
+    $id = $d['next']++;
+    $d['list'][] = ['id' => $id, 'kind' => $kind, 'from' => $from, 'data' => $payload, 'ts' => $now];
+    ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($h); flock($h, LOCK_UN); fclose($h);
+    return $id;
+  }
+  function events(string $u, int $since): array {
+    $d = read_json($this->dir($u) . '/events.json') ?: ['next' => 1, 'list' => []];
+    return [array_values(array_filter($d['list'], fn($e) => $e['id'] > $since)), $d['next'] - 1];
+  }
+  function putDevice(string $u, string $id, array $data): void {
+    $f = $this->dir($u) . '/devices.json'; $d = read_json($f) ?: [];
+    $d[$id] = $data + ['ts' => time()]; $d[$id]['ts'] = time();
+    write_json($f, $d);
+  }
+  function devices(string $u): array { return read_json($this->dir($u) . '/devices.json') ?: []; }
+  function delDevice(string $u, string $id): void { $f = $this->dir($u) . '/devices.json'; $d = read_json($f) ?: []; unset($d[$id]); write_json($f, $d); }
 }
 
 /* ---------- Depolama: MySQL ---------- */
@@ -95,6 +120,8 @@ class DbStore {
     $this->db->exec("CREATE TABLE IF NOT EXISTS elma_tokens (user_id INT NOT NULL, token_hash CHAR(64) NOT NULL, expires INT NOT NULL, PRIMARY KEY (token_hash), KEY (user_id), CONSTRAINT fk_elma_tok FOREIGN KEY (user_id) REFERENCES elma_users(id) ON DELETE CASCADE) ENGINE=InnoDB");
     $this->db->exec("CREATE TABLE IF NOT EXISTS elma_kv (user_id INT PRIMARY KEY, ts INT NOT NULL, device VARCHAR(64) NOT NULL DEFAULT '', data LONGTEXT NOT NULL, CONSTRAINT fk_elma_kv FOREIGN KEY (user_id) REFERENCES elma_users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $this->db->exec("CREATE TABLE IF NOT EXISTS elma_items (user_id INT NOT NULL, store VARCHAR(20) NOT NULL, item_id VARCHAR(80) NOT NULL, size INT NOT NULL, mime VARCHAR(80) NOT NULL DEFAULT '', sig VARCHAR(120) NOT NULL DEFAULT '', meta MEDIUMTEXT NOT NULL, ts INT NOT NULL, PRIMARY KEY (user_id, store, item_id), CONSTRAINT fk_elma_it FOREIGN KEY (user_id) REFERENCES elma_users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $this->db->exec("CREATE TABLE IF NOT EXISTS elma_events (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(16) NOT NULL, from_user VARCHAR(64) NOT NULL, data MEDIUMTEXT NOT NULL, ts INT NOT NULL, KEY (user_id, id), KEY (ts), CONSTRAINT fk_elma_ev FOREIGN KEY (user_id) REFERENCES elma_users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $this->db->exec("CREATE TABLE IF NOT EXISTS elma_devices (user_id INT NOT NULL, device_id VARCHAR(80) NOT NULL, data TEXT NOT NULL, ts INT NOT NULL, PRIMARY KEY (user_id, device_id), CONSTRAINT fk_elma_dev FOREIGN KEY (user_id) REFERENCES elma_users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   }
   private function q(string $sql, array $p = []): PDOStatement { $s = $this->db->prepare($sql); $s->execute($p); return $s; }
   private function uid(string $u): int { $r = $this->q('SELECT id FROM elma_users WHERE ukey=?', [ukey($u)])->fetch(); if (!$r) fail('Hesap bulunamadı', 401); return (int)$r['id']; }
@@ -119,6 +146,20 @@ class DbStore {
   function listItems(string $u): array { return array_map([$this, 'row'], $this->q('SELECT * FROM elma_items WHERE user_id=?', [$this->uid($u)])->fetchAll()); }
   function delItem(string $u, string $st, string $id): void { $this->q('DELETE FROM elma_items WHERE user_id=? AND store=? AND item_id=?', [$this->uid($u), $st, $id]); }
   function used(string $u): int { $id = $this->uid($u); return (int)$this->q('SELECT COALESCE(SUM(size),0) n FROM elma_items WHERE user_id=?', [$id])->fetch()['n'] + (int)($this->q('SELECT COALESCE(LENGTH(data),0) n FROM elma_kv WHERE user_id=?', [$id])->fetch()['n'] ?? 0); }
+  function addEvent(string $u, string $kind, string $from, array $payload): int {
+    if (random_int(1, 40) === 1) $this->q("DELETE FROM elma_events WHERE ts < ? OR (kind IN ('typing','signal') AND ts < ?)", [time() - 30 * 86400, time() - 600]);
+    $this->q('INSERT INTO elma_events (user_id, kind, from_user, data, ts) VALUES (?,?,?,?,?)', [$this->uid($u), $kind, $from, json_encode($payload, JSON_UNESCAPED_UNICODE), time()]);
+    return (int)$this->db->lastInsertId();
+  }
+  function events(string $u, int $since): array {
+    $id = $this->uid($u);
+    $rows = $this->q('SELECT id, kind, from_user, data, ts FROM elma_events WHERE user_id=? AND id>? ORDER BY id LIMIT 500', [$id, $since])->fetchAll();
+    $last = (int)($this->q('SELECT COALESCE(MAX(id),0) m FROM elma_events WHERE user_id=?', [$id])->fetch()['m']);
+    return [array_map(fn($r) => ['id' => (int)$r['id'], 'kind' => $r['kind'], 'from' => $r['from_user'], 'data' => json_decode($r['data'], true), 'ts' => (int)$r['ts']], $rows), $last];
+  }
+  function putDevice(string $u, string $dev, array $data): void { $this->q('REPLACE INTO elma_devices (user_id, device_id, data, ts) VALUES (?,?,?,?)', [$this->uid($u), $dev, json_encode($data, JSON_UNESCAPED_UNICODE), time()]); }
+  function devices(string $u): array { $r = []; foreach ($this->q('SELECT device_id, data, ts FROM elma_devices WHERE user_id=?', [$this->uid($u)])->fetchAll() as $x) $r[$x['device_id']] = (json_decode($x['data'], true) ?: []) + ['ts' => (int)$x['ts']]; return $r; }
+  function delDevice(string $u, string $dev): void { $this->q('DELETE FROM elma_devices WHERE user_id=? AND device_id=?', [$this->uid($u), $dev]); }
   function deleteUser(string $u): void { $this->q('DELETE FROM elma_users WHERE ukey=?', [ukey($u)]); rrmdir($this->root . '/u_' . ukey($u)); }
 }
 
@@ -227,6 +268,64 @@ switch ($action) {
     [$u, $acc] = auth();
     if (!password_verify((string)param('pass', ''), $acc['hash'])) fail('Parola yanlış', 401);
     $S->deleteUser($u);
+    out(['ok' => true]);
+  }
+
+  /* ---------- iMesaj / FaceTime / Bul ---------- */
+  case 'lookup': {
+    auth();
+    $acc = $S->getUser((string)param('user', ''));
+    if (!$acc) fail('Bu kullanıcı adıyla bir ElmaCloud hesabı yok', 404);
+    out(['ok' => true, 'user' => $acc['user'], 'name' => $acc['name']]);
+  }
+
+  case 'send': {
+    // kind: msg (iMesaj), read (okundu), typing (yazıyor), signal (FaceTime)
+    [$u, $acc] = auth();
+    $kind = (string)param('kind', '');
+    if (!in_array($kind, ['msg', 'read', 'typing', 'signal'], true)) fail('Geçersiz tür');
+    $to = $S->getUser((string)param('to', ''));
+    if (!$to) fail('Alıcı bulunamadı', 404);
+    $data = param('data');
+    if (!is_array($data)) fail('Veri yok');
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE);
+    if (strlen($json) > 3 * 1024 * 1024) fail('Mesaj çok büyük', 413);
+    $data['fromName'] = $acc['name'];
+    $id = $S->addEvent($to['user'], $kind, $u, $data);
+    // iMesaj gönderilenler, hesabın diğer cihazlarında da görünsün
+    if ($kind === 'msg' && mb_strtolower($to['user']) !== mb_strtolower($u)) $S->addEvent($u, 'sent', $u, $data + ['to' => $to['user'], 'toName' => $to['name']]);
+    if ($kind === 'read') $S->addEvent($u, 'readme', $u, $data + ['to' => $to['user']]);
+    out(['ok' => true, 'id' => $id, 'ts' => time()]);
+  }
+
+  case 'poll': {
+    [$u] = auth();
+    [$list, $last] = $S->events($u, (int)param('since', 0));
+    out(['ok' => true, 'events' => $list, 'last' => $last, 'now' => time()]);
+  }
+
+  case 'dev_report': {
+    [$u] = auth();
+    $dev = clean_id((string)param('device', ''));
+    $d = param('data');
+    if (!is_array($d)) fail('Veri yok');
+    $old = $S->devices($u)[$dev] ?? [];
+    $keep = array_intersect_key($old, ['lat' => 1, 'lon' => 1, 'acc' => 1, 'locTs' => 1]);
+    $clean = ['name' => mb_substr((string)($d['name'] ?? 'Cihaz'), 0, 60), 'model' => mb_substr((string)($d['model'] ?? ''), 0, 60), 'battery' => (float)($d['battery'] ?? 0), 'charging' => !empty($d['charging']), 'lost' => $d['lost'] ?? null];
+    if (isset($d['lat'], $d['lon']) && is_numeric($d['lat']) && is_numeric($d['lon'])) $keep = ['lat' => (float)$d['lat'], 'lon' => (float)$d['lon'], 'acc' => (float)($d['acc'] ?? 0), 'locTs' => time()];
+    $S->putDevice($u, $dev, $clean + $keep);
+    out(['ok' => true]);
+  }
+
+  case 'devices': { [$u] = auth(); out(['ok' => true, 'devices' => $S->devices($u), 'now' => time()]); }
+
+  case 'dev_cmd': {
+    [$u] = auth();
+    $dev = clean_id((string)param('device', ''));
+    $cmd = (string)param('cmd', '');
+    if (!in_array($cmd, ['sound', 'lost', 'found', 'remove'], true)) fail('Geçersiz komut');
+    if ($cmd === 'remove') { $S->delDevice($u, $dev); out(['ok' => true]); }
+    $S->addEvent($u, 'cmd', $u, ['device' => $dev, 'cmd' => $cmd, 'msg' => mb_substr((string)param('msg', ''), 0, 200), 'phone' => mb_substr((string)param('phone', ''), 0, 40)]);
     out(['ok' => true]);
   }
 

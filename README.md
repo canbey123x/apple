@@ -44,3 +44,10 @@ ElmaCloud uygulaması fotoğrafları, ses kayıtlarını, notları, mesajları, 
 - Varsayılan olarak her şey `api/data/` klasöründe dosya olarak saklanır. Kurulum gerekmez.
 - **MySQL ile kullanmak için:** cPanel › MySQL Veritabanları'nda bir veritabanı ve kullanıcı oluştur, kullanıcıya veritabanında TÜM YETKİLERİ ver. Sonra bilgileri `api/config.php` dosyasına yaz. Tablolar (`elma_users`, `elma_tokens`, `elma_kv`, `elma_items`) kendiliğinden oluşur. Fotoğraf ve ses dosyaları yine `api/data/` klasöründe durur.
 - `api/data/` ve `config.php` web'den okunamaz (.htaccess ile korunur).
+
+### ElmaCloud servisleri
+
+- **iMesaj (Mesajlar):** ElmaCloud kullanıcıları arasında gerçek mesajlaşma. Mavi baloncuklar, "İletildi"/"Okundu" bilgisi, "yazıyor…" göstergesi ve fotoğraf gönderme var. Yeni Mesaj › Kime alanına karşı tarafın kullanıcı adını yaz. Kişiler'de bir kişiye "ElmaCloud kullanıcı adı" eklersen o kişiyle konuşma iMesaj olur. Diğer kişilerle konuşmalar yeşil "Metin Mesajı" (demo bot) olarak kalır.
+- **FaceTime:** WebRTC ile gerçek görüntülü ve sesli arama. Kamera ve mikrofon için site **https** olmalı. Çoğu ağda çalışır. Bazı kurumsal ağlarda TURN sunucusu olmadığı için bağlantı kurulamayabilir.
+- **Bul:** Aynı hesapla giriş yapılmış tüm cihazları haritada gösterir. Ses çaldırma, Kayıp Modu (cihazı kilitler, kilit ekranında mesaj ve telefon numarası gösterir) ve cihaz kaldırma var.
+- Aynı hesapla birden fazla cihazda giriş yapılabilir. Gönderilen iMesajlar tüm cihazlarda görünür. Cihaz adını Ayarlar › Genel › Hakkında'dan değiştirebilirsin.

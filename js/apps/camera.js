@@ -3,7 +3,7 @@ import { ic } from '../icons.js';
 import { toast } from '../ui.js';
 
 // Kamera erişimi yoksa kullanılan canlı "demo" görüntü
-function demoStream() {
+export function demoStream() {
   const c = document.createElement('canvas');
   c.width = 720; c.height = 960;
   const g = c.getContext('2d');

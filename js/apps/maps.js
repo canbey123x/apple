@@ -3,7 +3,7 @@ import { ic } from '../icons.js';
 import { toast } from '../ui.js';
 
 let leafletP;
-function loadLeaflet() {
+export function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   leafletP ||= new Promise((res, rej) => {
     const css = document.createElement('link');
