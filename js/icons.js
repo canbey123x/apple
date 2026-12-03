@@ -79,6 +79,8 @@ const G = {
   shuffle: S('M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.2-1.5 4.2-3.5M13.3 10.5C14.3 8.5 15.5 7 17.5 7H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5'),
   repeat: S('M4 11V9a3 3 0 013-3h13M17 3l3 3-3 3M20 13v2a3 3 0 01-3 3H4M7 21l-3-3 3-3'),
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/>' + S('M9 4v16'),
+  expand: S('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
+  collapse: S('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'),
   aA: S('M3 18l4-11 4 11M4.3 14.5h5.4M14 13.5a3 3 0 116 0V18M20 15.5c-4-1-6 0-6 1.3 0 1.8 4.5 2 6-1.3'),
 };
 export function ic(name, size = 22, sw = 2) {

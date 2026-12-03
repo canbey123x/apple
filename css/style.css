@@ -396,3 +396,10 @@ textarea.inp{resize:none}
 .sp-row .app-icon-img{width:34px;height:34px;border-radius:8px;flex:none;display:grid;place-items:center;overflow:hidden}
 .sp-row b{font-weight:600}
 .widget .wlbl{display:none}
+
+/* Tam ekran düğmesi (masaüstü) */
+.fs-btn{position:fixed;top:16px;right:16px;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.08);color:#c9ccda;font-size:13px;font-weight:500;border:1px solid rgba(255,255,255,.08);transition:background .2s}
+.fs-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+body.native .fs-btn{display:none}
+/* iPhone ana ekran uygulaması: gerçek durum çubuğu ve ada zaten görünür */
+body.ios-pwa #statusbar,body.ios-pwa #island{opacity:0;pointer-events:none}

@@ -3,6 +3,7 @@
   "short_name": "elmaOS",
   "start_url": "./",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
   "background_color": "#000000",
   "theme_color": "#000000",

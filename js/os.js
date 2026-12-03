@@ -106,6 +106,15 @@ export function boot() {
   const hitL = h('div.sb-hit.l'), hitR = h('div.sb-hit.r');
   screen.append(E.wall, E.home, E.apps, E.switcher, E.spot, E.lock, E.pass, E.nc, E.cc, E.status, hitL, hitR, E.island, E.banner, E.gesture, E.dim, E.flash, E.off, E.boot);
 
+  if (navigator.standalone) document.body.classList.add('ios-pwa');
+  const fsBtn = $('#fs-btn');
+  if (fsBtn) {
+    fsBtn.addEventListener('click', toggleFullscreen);
+    const upd = () => { fsBtn.innerHTML = ic(isFullscreen() ? 'collapse' : 'expand', 18) + (isFullscreen() ? 'Tam ekrandan çık' : 'Tam ekran'); ccRefs.fullscreen?.classList.toggle('on', isFullscreen()); setTimeout(fitDevice, 100); };
+    document.addEventListener('fullscreenchange', upd);
+    document.addEventListener('webkitfullscreenchange', upd);
+    upd();
+  }
   setupTopEdge(hitL, 'nc');
   setupTopEdge(hitR, 'cc');
   setupGesture();
@@ -134,6 +143,16 @@ export function boot() {
   if (q && os.apps[q]) { settings.passcode ? (pendingOpen = [q]) : setTimeout(() => { unlock(); openApp(q); }, 1800); }
 }
 
+function canFullscreen() { return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen); }
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen() {
+  if (!canFullscreen()) {
+    return ui.alert({ title: 'Tam Ekran', message: 'Bu tarayıcı tam ekranı desteklemiyor. iPhone\'da Safari\'nin Paylaş menüsünden "Ana Ekrana Ekle"yi seçip siteyi oradan açın.' });
+  }
+  if (isFullscreen()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement, { navigationUI: 'hide' })?.catch?.(() => {});
+}
+os.toggleFullscreen = toggleFullscreen;
 function fitDevice() {
   const dev = $('#device');
   const small = innerWidth <= 520 || (matchMedia('(pointer:coarse)').matches && innerWidth < 900 && innerHeight > innerWidth);
@@ -1217,7 +1236,7 @@ function buildCC() {
       tile('rotationLock', 'rotateLock'), tile('silent', 'bellSlash'), slider('brightness', 'sun'), slider('volume', 'speaker'),
       focus,
       tile('flashlight', 'flashlight'), tile('timer', 'timer', () => openApp('clock', { tab: 'timer' })), tile('calc', 'calc', () => openApp('calculator')), tile('cam', 'camera', () => openApp('camera')),
-      tile('dark', 'moon', () => set('appearance', isDark() ? 'light' : 'dark')), tile('memos', 'mic', () => openApp('memos')), tile('lowPower', 'battery'), tile('screen', 'home', () => { closeCC(); goHome(); })),
+      tile('dark', 'moon', () => set('appearance', isDark() ? 'light' : 'dark')), tile('memos', 'mic', () => openApp('memos')), tile('lowPower', 'battery'), tile('fullscreen', 'expand', () => { closeCC(); toggleFullscreen(); })),
     h('div.cc-hint', null, 'Kapatmak için boş alana dokunun'));
   el.addEventListener('click', (e) => { if (e.target === el || e.target.classList.contains('cc-wrap') || e.target.classList.contains('cc-hint')) closeCC(); });
   ccRefs.music = music;
@@ -1279,6 +1298,7 @@ function onKey(e) {
   if (typing) return;
   if (locked && screenOn && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp')) { if (settings.passcode) { E.lock.classList.add('gone'); showPasscode(); } else unlock(); }
   if (e.key === 'F1' || (e.altKey && e.key === 'l')) { e.preventDefault(); os.press('power'); }
+  if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); return; }
   if (e.altKey && e.key === 's') { e.preventDefault(); if (!locked) openSwitcher(); }
 }
 os.openSwitcher = () => openSwitcher();
